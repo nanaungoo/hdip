@@ -1,0 +1,11 @@
+[package]
+name = "orchestrator"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tokio = { workspace = true }
+candle-core = { workspace = true }
+transport = { path = "../transport" }
+clap = { workspace = true }
+anyhow = { workspace = true }

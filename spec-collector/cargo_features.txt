@@ -1,0 +1,2 @@
+Host features: ["avx2"]
+Android features: ["neon", "nnapi"]

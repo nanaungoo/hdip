@@ -1,0 +1,1 @@
+#!/bin/bash\n\necho "Updating Termux..."\npkg update && pkg upgrade -y\n\necho "Installing build tools..."\npkg install rust python git clang -y\n\necho "Setup complete. Please disable battery optimization for Termux."\n

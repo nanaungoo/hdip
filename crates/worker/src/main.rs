@@ -1,0 +1,57 @@
+use anyhow::{anyhow, Result};
+use candle_core::{Device};
+use clap::Parser;
+use std::net::SocketAddr;
+use std::ops::Range;
+use tokio::net::TcpListener;
+use transport::Transport;
+
+#[derive(Parser, Debug)]
+#[command(author, version, about, long_about = None)]
+struct Args {
+    #[arg(long, default_value = "0.0.0.0:31337")]
+    listen_addr: SocketAddr,
+    #[arg(long, default_value = "20..40")]
+    layers: String,
+}
+
+fn parse_range(s: &str) -> Result<Range<usize>> {
+    let parts: Vec<&str> = s.split("..").collect();
+    if parts.len() != 2 {
+        return Err(anyhow!("Invalid range format. Use 'start..end'"));
+    }
+    let start = parts[0].parse::<usize>()?;
+    let end = parts[1].parse::<usize>()?;
+    Ok(start..end)
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let args = Args::parse();
+    let _layer_range = parse_range(&args.layers)?;
+
+    println!("Worker listening on {}...", args.listen_addr);
+    let listener = TcpListener::bind(args.listen_addr).await?;
+    let (stream, peer) = listener.accept().await?;
+    println!("Accepted connection from {}", peer);
+    
+    let mut transport = Transport::new(stream).await;
+    let device = Device::Cpu;
+
+    loop {
+        match transport.receive_tensor(&device).await {
+            Ok(tensor) => {
+                println!("Received tensor of shape {:?}", tensor.shape());
+                // Simulate some work: increment elements
+                let output = (tensor + 1.0)?;
+                println!("Sending response...");
+                transport.send_response(&output).await?;
+            }
+            Err(e) => {
+                println!("Connection closed or error: {}", e);
+                break;
+            }
+        }
+    }
+    Ok(())
+}

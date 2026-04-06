@@ -1,0 +1,33 @@
+{
+  "host": {
+    "cpu": {
+      "arch": "x86_64",
+      "cores": 8,
+      "avx2": true
+    },
+    "ram_gb": 7.651203,
+    "gpu": null,
+    "usb": "3.1",
+    "cargo_features": [
+      "avx2"
+    ]
+  },
+  "android": {
+    "soc": "universal9825",
+    "gpu": "Mali-G76",
+    "ram_gb": 11.150669,
+    "api_level": 31,
+    "vulkan": "1.1+",
+    "nnapi": true,
+    "cargo_features": [
+      "neon",
+      "nnapi"
+    ]
+  },
+  "recommended_model": "Llama3-13B-Q4_K_M",
+  "layer_split": {
+    "host": "0..20",
+    "android": "20..40"
+  },
+  "usb_bandwidth_gbps": 5.0
+}
