@@ -1,0 +1,16 @@
+[package]
+name = "hdip-gui"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+eframe = "0.27"
+tokio = { workspace = true }
+transport = { path = "../transport" }
+candle-core = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+bincode = { workspace = true }
+safetensors = { workspace = true }
+bytemuck = { workspace = true }
+futures = { workspace = true }

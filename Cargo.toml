@@ -1,10 +1,11 @@
 [workspace]
 members = [
+    "crates/hdip-gui",
     "crates/orchestrator",
     "crates/worker",
     "crates/inference-core",
     "crates/transport",
-    "crates/model-shard",
+    "crates/model-shard", "crates/hdip-gui",
 ]
 resolver = "2"
 
