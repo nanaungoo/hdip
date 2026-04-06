@@ -5,10 +5,18 @@ use serde::{Deserialize, Serialize};
 use tokio::net::TcpStream;
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
 
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct WorkerStats {
+    pub cpu_usage: f32,
+    pub memory_used_mb: u64,
+    pub active_tasks: u32,
+}
+
 #[derive(Serialize, Deserialize, Debug)]
 pub enum Message {
     Forward(Vec<u8>), // Safetensors-serialized tensor data
     Response(Vec<u8>),
+    Telemetry(WorkerStats),
     Error(String),
 }
 
@@ -75,18 +83,31 @@ impl Transport {
         Ok(())
     }
 
-    pub async fn receive_tensor(&mut self, device: &Device) -> Result<Tensor> {
+    pub async fn receive(&mut self) -> Result<Message> {
         let bytes = self.framed.next().await
             .ok_or_else(|| anyhow!("Connection closed"))??;
         
         let config = bincode::config::standard();
         let (msg, _): (Message, _) = bincode::serde::decode_from_slice(&bytes, config)?;
-        match msg {
+        Ok(msg)
+    }
+
+    pub async fn receive_tensor(&mut self, device: &Device) -> Result<Tensor> {
+        match self.receive().await? {
             Message::Forward(data) | Message::Response(data) => {
                 Self::deserialize_tensor(&data, device)
             }
+            Message::Telemetry(_) => Err(anyhow!("Received telemetry instead of tensor")),
             Message::Error(e) => Err(anyhow!("Remote error: {}", e)),
         }
+    }
+
+    pub async fn send_telemetry(&mut self, stats: &WorkerStats) -> Result<()> {
+        let msg = Message::Telemetry(stats.clone());
+        let config = bincode::config::standard();
+        let bytes = bincode::serde::encode_to_vec(&msg, config)?;
+        self.framed.send(bytes.into()).await?;
+        Ok(())
     }
 
     pub async fn send_response(&mut self, tensor: &Tensor) -> Result<()> {

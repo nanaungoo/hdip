@@ -1,10 +1,11 @@
-use anyhow::{anyhow, Result};
-use candle_core::{Device};
+use anyhow::Result;
+use candle_core::Device;
 use clap::Parser;
 use std::net::SocketAddr;
 use std::ops::Range;
 use tokio::net::TcpListener;
-use transport::Transport;
+use transport::{Transport, Message, WorkerStats};
+use sysinfo::System;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -17,9 +18,6 @@ struct Args {
 
 fn parse_range(s: &str) -> Result<Range<usize>> {
     let parts: Vec<&str> = s.split("..").collect();
-    if parts.len() != 2 {
-        return Err(anyhow!("Invalid range format. Use 'start..end'"));
-    }
     let start = parts[0].parse::<usize>()?;
     let end = parts[1].parse::<usize>()?;
     Ok(start..end)
@@ -37,19 +35,37 @@ async fn main() -> Result<()> {
     
     let mut transport = Transport::new(stream).await;
     let device = Device::Cpu;
+    let mut sys = System::new_all();
+    let mut interval = tokio::time::interval(std::time::Duration::from_secs(2));
 
     loop {
-        match transport.receive_tensor(&device).await {
-            Ok(tensor) => {
-                println!("Received tensor of shape {:?}", tensor.shape());
-                // Simulate some work: increment elements
-                let output = (tensor + 1.0)?;
-                println!("Sending response...");
-                transport.send_response(&output).await?;
+        tokio::select! {
+            _ = interval.tick() => {
+                sys.refresh_all();
+                let stats = WorkerStats {
+                    cpu_usage: sys.global_cpu_usage(),
+                    memory_used_mb: sys.used_memory() / 1024 / 1024,
+                    active_tasks: 1, // Simple placeholder
+                };
+                if let Err(e) = transport.send_telemetry(&stats).await {
+                    println!("Failed to send telemetry: {}", e);
+                    break;
+                }
             }
-            Err(e) => {
-                println!("Connection closed or error: {}", e);
-                break;
+            msg = transport.receive() => {
+                match msg {
+                    Ok(Message::Forward(data)) => {
+                        let tensor = Transport::deserialize_tensor(&data, &device)?;
+                        println!("Received tensor of shape {:?}", tensor.shape());
+                        let output = (tensor + 1.0)?;
+                        transport.send_response(&output).await?;
+                    }
+                    Ok(_) => {}
+                    Err(e) => {
+                        println!("Connection closed or error: {}", e);
+                        break;
+                    }
+                }
             }
         }
     }
